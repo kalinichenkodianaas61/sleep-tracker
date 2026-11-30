@@ -2,7 +2,8 @@ venv/
 __pycache__/
 *.db
 *.txt
+!requirements.txt
 .env
 data.db
-.env
 backups/
+data/

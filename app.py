@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 
 from dotenv import load_dotenv
@@ -187,6 +188,19 @@ def report_factors():
 def report():
     user = current_user()
     return jsonify({"average_sleep": logic.average_sleep(storage.load(user["id"]))})
+
+
+# ---------- health check for the external monitor ----------
+
+@app.get("/health")
+def health():
+    # no login and no CF-Connecting-IP check: the monitor comes through the tunnel
+    try:
+        with closing(storage.connect()) as conn:
+            conn.execute("SELECT 1").fetchone()
+    except Exception:
+        return jsonify({"status": "db_error"}), 503
+    return jsonify({"status": "ok"})
 
 
 # ---------- admin routes: administrator session, not through the tunnel ----------

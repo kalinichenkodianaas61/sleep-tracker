@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 PASSWORD = "correct-horse-1"
@@ -314,3 +316,25 @@ def test_own_delete_is_written_to_audit_log_with_user_id(user, admin):
     my_id = user.get("/me").get_json()["id"]
     log = admin.get("/admin/log").get_json()
     assert [(row["action"], row["user_id"]) for row in log] == [("delete", my_id), ("add", my_id)]
+
+
+# ---------- /health ----------
+
+def test_health_is_ok_without_login(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ok"}
+
+
+def test_health_is_open_for_tunnel_traffic(client):
+    # the external monitor reaches the server through the tunnel
+    assert client.get("/health", headers=TUNNEL).status_code == 200
+
+
+def test_health_returns_503_when_database_fails(app_module, client, monkeypatch):
+    def broken():
+        raise sqlite3.OperationalError("unable to open database file")
+    monkeypatch.setattr(app_module.storage, "connect", broken)
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "db_error"}

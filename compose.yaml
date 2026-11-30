@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    restart: always
+    env_file: .env
+    # only the local machine can reach the port, the outside world comes through the tunnel
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/data

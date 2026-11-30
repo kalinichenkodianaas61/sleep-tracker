@@ -10,17 +10,63 @@ Reports: average duration/quality of sleep, shortest/longest sleep
 
 # Запуск сервера
 
-Команди запускати з теки проєкту, у двох окремих терміналах:
+Сервіс працює як Docker-контейнер на моєму ноутбуці. Є дві теки з одного репозиторію:
 
-Спочатку API:
-   py -m waitress --listen=127.0.0.1:8000 app:app
-Потім тунель:
-   cloudflared tunnel --url http://127.0.0.1:8000
+- `sleep-tracker` — робоча копія, де я пишу код і роблю `git push`;
+- `sleep-tracker-server` — окрема копія (`git clone`), з якої запускається контейнер. Код у ній змінює тільки `git pull`.
 
-Адреса тунелю з'являється в рамці на початку виводу cloudflared.
+У теці `sleep-tracker-server` мають бути два файли, яких немає в git:
 
-У файлі `.env` (його немає в git) має бути `SECRET_KEY=довгий_випадковий_рядок`: без нього API не стартує.
-Після оновлення коду з лабораторної 12 спершу один раз `py migrate_lab12.py` (див. розділ про користувачів).
+- `.env` з рядком `SECRET_KEY=довгий_випадковий_рядок` (без нього API не стартує);
+- `data/data.db` — база. Тека `data` підключена до контейнера як том (`./data:/data`), тому база не зникає при перезбірці контейнера.
+
+Якщо база ще зі старої версії, один раз виконати `py migrate_lab12.py` (див. розділ про користувачів) і покласти результат у `data/`.
+
+## Docker
+
+Команди виконувати в теці `sleep-tracker-server` (потрібен запущений Docker Desktop):
+
+    docker compose up -d --build    # зібрати образ і запустити
+    docker compose logs -f          # логи
+    docker compose ps               # стан
+    docker compose down             # зупинити й видалити контейнер (дані в ./data лишаються)
+
+Контейнер слухає порт 8000 тільки на локальній адресі (`127.0.0.1:8000`) і сам перезапускається (`restart: always`).
+
+## Тунель
+
+Тунель Cloudflare запускається окремо, не в Docker. Постійна адреса https://api.kalinichenko2.pp.ua:
+
+    cloudflared tunnel --config deploy/cloudflared.yml run
+
+Для швидкої перевірки без домену можна `cloudflared tunnel --url http://127.0.0.1:8000`: адреса з'явиться в рамці на початку виводу.
+
+## Автоматичні тести і деплой
+
+Файл `.github/workflows/ci.yml`. На кожен `git push` у гілку master:
+
+1. Job `test` на GitHub (ubuntu-latest) встановлює залежності й запускає `pytest -v`.
+2. Тільки якщо тести зелені, job `deploy` запускається на self-hosted runner на моєму ноутбуці: `git pull` і `docker compose up -d --build` у теці `sleep-tracker-server`.
+
+Якщо тест червоний, деплой не стартує і працює стара версія.
+
+Runner встановлений у окремій теці (Settings -> Actions -> Runners -> New self-hosted runner) і запускається в терміналі командою `.\run.cmd`. Поки термінал закритий, runner офлайн і деплой чекає.
+
+## Моніторинг
+
+`GET /health` без логіну перевіряє, що база відкривається: `{"status": "ok"}` і код 200, інакше 503 і `{"status": "db_error"}`. Зовнішній монітор UptimeRobot регулярно викликає https://api.kalinichenko2.pp.ua/health і надсилає лист, коли сервіс недоступний і коли відновився. Для шляху `/health` у Cloudflare налаштовано правило Bypass cache, щоб монітор бачив справжню відповідь сервера, а не кеш.
+
+## Безпека runner
+
+Self-hosted runner виконує код із workflow на моєму комп'ютері. Тому репозиторій приватний: чужий pull request не може запустити довільний код на ноутбуці.
+
+## Розробка без Docker
+
+Для швидкої перевірки в робочій теці `sleep-tracker` (потрібен `.env`):
+
+    py -m waitress --listen=127.0.0.1:8000 app:app
+
+Тести: `py -m pytest -v`.
 
 
 # Безпека
@@ -52,7 +98,7 @@ curl.exe -i https://АДРЕСА_ТУНЕЛЮ/admin/log
 
 ## Резервні копії
 
-`backup.py` робить копію `data.db` через `sqlite3.backup` у папку `backups/` (файл `data-РРРР-ММ-ДД.db`). Запускається щодня Планувальником завдань Windows. Відновлення перевіряється підміною `data.db` копією з `backups/`.
+`backup.py` лежить у теці `sleep-tracker-server`, бере базу `data/data.db` і через `sqlite3.backup` робить копію в `backups/` (файл `data-РРРР-ММ-ДД.db`). Шляхи рахуються від місця скрипта, тому він працює з будь-якої теки. Запускається щодня Планувальником завдань Windows (дія вказує на `backup.py` у теці `sleep-tracker-server`). Відновлення перевіряється підміною `data/data.db` копією з `backups/`.
 
 ## Аудит
 

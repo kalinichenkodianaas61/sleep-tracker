@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -v
+
+  deploy:
+    needs: test
+    runs-on: self-hosted
+    defaults:
+      run:
+        # the separate working copy that runs in Docker
+        working-directory: C:/Users/KalinichenkoDiana/Desktop/code/лаби/sleep-tracker-server
+    steps:
+      - run: git pull
+      - run: docker compose up -d --build
