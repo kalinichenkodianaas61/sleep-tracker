@@ -69,6 +69,6 @@ def test_record_rejects_empty_factor():
 
 
 def test_record_to_dict_has_all_fields():
-    r = SleepRecord("01-01-26", "23:00", "07:00", 80, "кава", 7)
-    assert r.to_dict() == {"id": 7, "date": "01-01-26", "sleep": "23:00",
+    r = SleepRecord("01-01-26", "23:00", "07:00", 80, "кава", 7, 3)
+    assert r.to_dict() == {"id": 7, "user_id": 3, "date": "01-01-26", "sleep": "23:00",
                            "wake": "07:00", "quality": 80, "factor": "кава"}
