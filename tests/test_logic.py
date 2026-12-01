@@ -39,7 +39,7 @@ def test_average_sleep_normal_and_empty():
 
 
 def test_average_quality_normal_and_empty():
-    assert logic.average_quality(records) == 200.0  # (80 + 40 + 60) / 3 == 60.0
+    assert logic.average_quality(records) == 60.0  # (80 + 40 + 60) / 3 == 60.0
     assert logic.average_quality([]) == 0
 
 
